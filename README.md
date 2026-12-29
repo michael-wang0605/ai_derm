@@ -1,42 +1,71 @@
 # SDERM AI
-SDERM AI (Skin Disease Early Recognition Model) is an AI-powered dermatology image classification tool designed to enhance accessibility, accuracy, and inclusivity in skin disease diagnostics, particularly for underprivileged and remote communities.
 
-This project uses a pretrained ConvNeXt-Tiny model fine-tuned on a curated dermatology dataset, enabling it to classify various skin conditions from medical images.
+SDERM AI (Skin Disease Early Recognition Model) sorts a photo of a skin condition into one of 23 categories. It pairs a fine-tuned ConvNeXt-Tiny image model with a small FastAPI backend and a web app. I built it to see how far a lightweight model could go for people who can't easily get to a dermatologist.
 
-Features
-Pretrained ConvNeXt-Tiny model with fine-tuning for higher accuracy.
+SDERM placed in the global top 350 of the [2025 Blue Ocean Student Entrepreneur Competition](https://blueoceancompetition.org/2024-2025-winners/).
 
-Support for diverse skin tones to reduce bias.
+![How a photo becomes a prediction](docs/pipeline.png)
 
-Easy-to-run scripts for training, evaluation, and prediction.
+## Results
 
-Built with PyTorch and Torchvision.
+| | |
+| --- | --- |
+| Validation accuracy | **93%** (my local validation run) |
+| Conditions | 23 |
+| Training images | 20,000+ |
+| Input size | 224 x 224 |
 
-Dataset
-We used the DermNet Skin Disease Images Dataset, available here:
-https://www.kaggle.com/datasets/umairshahab/dermnet-skin-diesease-images
+The logs and plots for the 93% run are on my desktop and aren't uploaded yet. `confusion_matrix.csv`, `f1_scores.csv` and `per_class_metrics.csv` in this repo don't match that run, so please don't read them as its results. I'll replace them, and add accuracy, F1 and confusion matrix graphs, when I upload the real files.
 
-Download and extract the dataset before running the code.
+## Data
 
-Installation
+Images come from the [DermNet dataset on Kaggle](https://www.kaggle.com/datasets/umairshahab/dermnet-skin-diesease-images).
 
-git clone https://github.com/yourusername/ai_derm.git
+![Test images per condition](docs/test_images_per_class.png)
+
+The classes are lopsided. The largest has 740 test images and the smallest has 27, about 27 to 1. A model can look good by favoring the big classes, so the loss is weighted to make mistakes on rare conditions cost more.
+
+## Model and training
+
+| Setting | Value |
+| --- | --- |
+| Backbone | ConvNeXt-Tiny, ImageNet weights, fully fine-tuned |
+| Classifier head | 768 > 1024 > 512 > 23, ReLU, dropout 0.6 |
+| Loss | Class-weighted cross-entropy, label smoothing 0.1 |
+| Optimizer | AdamW, learning rate 1e-4, weight decay 1e-4 |
+| Schedule | Halve the learning rate after 2 flat epochs |
+| Epochs and batch size | 50 and 64 |
+| Augmentation | Random crop, flip, rotation, color jitter |
+| Evaluation | 5-pass test-time augmentation |
+| Precision | Mixed |
+
+## Run it
+
+```bash
+git clone https://github.com/michael-wang0605/ai_derm.git
 cd ai_derm
-pip install -r requirements.txt
+pip install torch torchvision scikit-learn numpy pandas matplotlib seaborn tqdm fastapi uvicorn pillow python-multipart
+```
 
-Model Details
-Base Model: ConvNeXt-Tiny (ImageNet pretrained)
+1. Download the dataset, name the folder `dataset_categorized_final_split`, and put it in the project folder.
+2. Set `data_dir` in `base_model.py` to that folder, then train with `python base_model.py`. This saves `best_model.pth`.
+3. Start the backend with `uvicorn server:app --reload`.
+4. Run `python confusion_matrix.py`, then `python make_graphs.py --results` to rebuild the graphs.
 
-Loss Function: CrossEntropyLoss with class weighting
+## Files
 
-Optimizer: Adam / AdamW
+| File | What it does |
+| --- | --- |
+| `base_model.py` | Trains the model and saves the best checkpoint |
+| `server.py` | Prediction API |
+| `metrics.py`, `confusion_matrix.py`, `find_error.py` | Evaluation |
+| `make_graphs.py` | Builds the graphs in `docs/` |
+| `frontend/` | Web app |
 
-Mixed Precision Training enabled
+## Limits
 
-Credits
-Dataset: DermNet Skin Disease Images
+This is a student prototype, not a medical device. It hasn't been clinically validated, and a photo alone leaves out the history a doctor would use.
 
-Research Guidance: Prof. Kai Shu, Emory University
+## Credits
 
-Development: Michael Wang
-
+Development by Michael Wang. SDERM team: Michael Wang, Barghavan Mohankumar and Srithansh Mundlapudi. Research guidance from Prof. Kai Shu, Emory University. Images from DermNet.
